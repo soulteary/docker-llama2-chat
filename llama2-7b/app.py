@@ -231,6 +231,7 @@ with gr.Blocks() as demo:
         inputs=[
             saved_input,
             chatbot,
+            system_prompt,
             max_new_tokens,
             temperature,
             top_p,
