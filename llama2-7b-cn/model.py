@@ -10,12 +10,12 @@ if torch.cuda.is_available():
     model = AutoModelForCausalLM.from_pretrained(
         model_id,
         local_files_only=True,
-        torch_dtype=torch.float16,
+        dtype=torch.float16,
         device_map='auto'
     )
 else:
     model = None
-tokenizer = AutoTokenizer.from_pretrained(model_id)
+tokenizer = AutoTokenizer.from_pretrained(model_id) if model is not None else None
 
 
 def get_prompt(message: str, chat_history: list[tuple[str, str]],

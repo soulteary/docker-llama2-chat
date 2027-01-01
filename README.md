@@ -146,3 +146,13 @@ bash scripts/run-7b-cn-4bit.sh
 - Chinese LLaMA2 7B: https://huggingface.co/LinkSoul/Chinese-Llama-2-7b ❤️
 - Chinese LLaMA2 7B GGML q4: https://huggingface.co/soulteary/Chinese-Llama-2-7b-ggml-q4
 - LLaMA2 GGML Converter: https://hub.docker.com/r/soulteary/llama2
+
+## Offline CPU verification
+
+Install the CPU builds of torch 2.16.0 and torchvision 0.29.2 with Python
+3.13, then run `python -m pip install -r requirements.txt` and
+`HF_HUB_OFFLINE=1 GRADIO_ANALYTICS_ENABLED=False python smoke.py`.
+
+The smoke check builds all four chat UIs, formats prompts and verifies streaming history and undo with substitute answers. No pretrained weights are downloaded. The GPU recipes use
+the PyTorch 2.16.0 CUDA 13.2 runtime. Check driver compatibility before
+running them. Source releases do not publish container images.

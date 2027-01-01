@@ -2,7 +2,7 @@ from threading import Thread
 from typing import Iterator
 
 import torch
-from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, TextIteratorStreamer
+from transformers import BitsAndBytesConfig, AutoConfig, AutoModelForCausalLM, AutoTokenizer, TextIteratorStreamer
 
 model_id = 'meta-llama/Llama-2-13b-chat-hf'
 
@@ -13,13 +13,13 @@ if torch.cuda.is_available():
         model_id,
         local_files_only=True,
         config=config,
-        torch_dtype=torch.float16,
-        load_in_4bit=True,
+        dtype=torch.float16,
+        quantization_config=BitsAndBytesConfig(load_in_4bit=True),
         device_map='auto'
     )
 else:
     model = None
-tokenizer = AutoTokenizer.from_pretrained(model_id)
+tokenizer = AutoTokenizer.from_pretrained(model_id) if model is not None else None
 
 
 def get_prompt(message: str, chat_history: list[tuple[str, str]],

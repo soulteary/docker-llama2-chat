@@ -9,8 +9,9 @@ model_id = 'LinkSoul/Chinese-Llama-2-7b'
 model = AutoModelForCausalLM.from_pretrained(
     model_id,
     local_files_only=True,
-    torch_dtype=torch.float16,
+    dtype=torch.float16,
     quantization_config = BitsAndBytesConfig(
+        load_in_4bit=True,
         bnb_4bit_quant_type="nf4",
         bnb_4bit_compute_dtype=torch.bfloat16
     ),

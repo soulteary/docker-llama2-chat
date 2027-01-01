@@ -39,46 +39,48 @@ def clear_and_save_textbox(message: str) -> tuple[str, str]:
     return '', message
 
 
-def display_input(message: str,
-                  history: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    history.append((message, ''))
-    return history
+def message_text(content):
+    if isinstance(content, list):
+        return "".join(part["text"] for part in content if part["type"] == "text")
+    return content
 
 
-def delete_prev_fn(
-        history: list[tuple[str, str]]) -> tuple[list[tuple[str, str]], str]:
-    try:
-        message, _ = history.pop()
-    except IndexError:
-        message = ''
-    return history, message or ''
+def display_input(message: str, history: list[dict]) -> list[dict]:
+    return history + [{"role": "user", "content": message}]
+
+
+def delete_prev_fn(history: list[dict]) -> tuple[list[dict], str]:
+    if not history:
+        return [], ""
+    index = -2 if history[-1]["role"] == "assistant" else -1
+    return history[:index], message_text(history[index]["content"])
 
 
 def generate(
     message: str,
-    history_with_input: list[tuple[str, str]],
+    history_with_input: list[dict],
     system_prompt: str,
     max_new_tokens: int,
-    top_p: float,
     temperature: float,
+    top_p: float,
     top_k: int,
-) -> Iterator[list[tuple[str, str]]]:
+) -> Iterator[list[dict]]:
     if max_new_tokens > MAX_MAX_NEW_TOKENS:
         raise ValueError
 
     history = history_with_input[:-1]
-    generator = run(message, history, system_prompt, max_new_tokens,
-                    temperature, top_p, top_k)
-    try:
-        first_response = next(generator)
-        yield history + [(message, first_response)]
-    except StopIteration:
-        yield history + [(message, '')]
-    for response in generator:
-        yield history + [(message, response)]
+    pairs = [(message_text(user["content"]), message_text(bot["content"]))
+             for user, bot in zip(history[::2], history[1::2])]
+    question = display_input(message, history)
+    response = None
+    for response in run(message, pairs, system_prompt, max_new_tokens,
+                        temperature, top_p, top_k):
+        yield question + [{"role": "assistant", "content": response}]
+    if response is None:
+        yield question + [{"role": "assistant", "content": ""}]
 
 
-def process_example(message: str) -> tuple[str, list[tuple[str, str]]]:
+def process_example(message: str) -> tuple[str, list[dict]]:
     generator = generate(message, [], DEFAULT_SYSTEM_PROMPT, 1024, 0.95, 1,
                          1000)
     for x in generator:
@@ -86,10 +88,8 @@ def process_example(message: str) -> tuple[str, list[tuple[str, str]]]:
     return '', x
 
 
-with gr.Blocks(css='style.css') as demo:
+with gr.Blocks() as demo:
     gr.Markdown(DESCRIPTION)
-    gr.DuplicateButton(value='Duplicate Space for private use',
-                       elem_id='duplicate-button')
 
     with gr.Group():
         chatbot = gr.Chatbot(label='Chatbot')
@@ -155,7 +155,7 @@ with gr.Blocks(css='style.css') as demo:
         inputs=textbox,
         outputs=[textbox, chatbot],
         fn=process_example,
-        cache_examples=True,
+        cache_examples=False,
     )
 
     gr.Markdown(LICENSE)
@@ -164,13 +164,13 @@ with gr.Blocks(css='style.css') as demo:
         fn=clear_and_save_textbox,
         inputs=textbox,
         outputs=[textbox, saved_input],
-        api_name=False,
+        api_visibility="private",
         queue=False,
     ).then(
         fn=display_input,
         inputs=[saved_input, chatbot],
         outputs=chatbot,
-        api_name=False,
+        api_visibility="private",
         queue=False,
     ).then(
         fn=generate,
@@ -184,20 +184,20 @@ with gr.Blocks(css='style.css') as demo:
             top_k,
         ],
         outputs=chatbot,
-        api_name=False,
+        api_visibility="private",
     )
 
     button_event_preprocess = submit_button.click(
         fn=clear_and_save_textbox,
         inputs=textbox,
         outputs=[textbox, saved_input],
-        api_name=False,
+        api_visibility="private",
         queue=False,
     ).then(
         fn=display_input,
         inputs=[saved_input, chatbot],
         outputs=chatbot,
-        api_name=False,
+        api_visibility="private",
         queue=False,
     ).then(
         fn=generate,
@@ -211,20 +211,20 @@ with gr.Blocks(css='style.css') as demo:
             top_k,
         ],
         outputs=chatbot,
-        api_name=False,
+        api_visibility="private",
     )
 
     retry_button.click(
         fn=delete_prev_fn,
         inputs=chatbot,
         outputs=[chatbot, saved_input],
-        api_name=False,
+        api_visibility="private",
         queue=False,
     ).then(
         fn=display_input,
         inputs=[saved_input, chatbot],
         outputs=chatbot,
-        api_name=False,
+        api_visibility="private",
         queue=False,
     ).then(
         fn=generate,
@@ -237,20 +237,20 @@ with gr.Blocks(css='style.css') as demo:
             top_k,
         ],
         outputs=chatbot,
-        api_name=False,
+        api_visibility="private",
     )
 
     undo_button.click(
         fn=delete_prev_fn,
         inputs=chatbot,
         outputs=[chatbot, saved_input],
-        api_name=False,
+        api_visibility="private",
         queue=False,
     ).then(
         fn=lambda x: x,
         inputs=[saved_input],
         outputs=textbox,
-        api_name=False,
+        api_visibility="private",
         queue=False,
     )
 
@@ -258,8 +258,8 @@ with gr.Blocks(css='style.css') as demo:
         fn=lambda: ([], ''),
         outputs=[chatbot, saved_input],
         queue=False,
-        api_name=False,
+        api_visibility="private",
     )
 
-demo.queue(max_size=20).launch(server_name="0.0.0.0")
-
+if __name__ == "__main__":
+    demo.queue(max_size=20).launch(server_name="0.0.0.0")

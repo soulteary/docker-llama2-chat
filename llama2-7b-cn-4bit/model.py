@@ -2,21 +2,21 @@ from threading import Thread
 from typing import Iterator
 
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer, TextIteratorStreamer
+from transformers import BitsAndBytesConfig, AutoModelForCausalLM, AutoTokenizer, TextIteratorStreamer
 
 model_id = 'soulteary/Chinese-Llama-2-7b-4bit'
 
 if torch.cuda.is_available():
     model = AutoModelForCausalLM.from_pretrained(
         model_id,
-        load_in_4bit=True,
+        quantization_config=BitsAndBytesConfig(load_in_4bit=True),
         local_files_only=True,
-        torch_dtype=torch.float16,
+        dtype=torch.float16,
         device_map='auto'
     )
 else:
     model = None
-tokenizer = AutoTokenizer.from_pretrained(model_id)
+tokenizer = AutoTokenizer.from_pretrained(model_id) if model is not None else None
 
 
 def get_prompt(message: str, chat_history: list[tuple[str, str]],
